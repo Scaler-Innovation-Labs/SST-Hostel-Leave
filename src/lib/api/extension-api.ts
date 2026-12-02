@@ -92,6 +92,19 @@ export async function overrideExtension(
   return json.data;
 }
 
+import type { StudentParentResendStatus } from "@/lib/api/leave-api";
+
+export async function getExtensionParentResendStatus(
+  id: string
+): Promise<StudentParentResendStatus> {
+  const res = await fetch(`${BASE}/extensions/${id}/resend-parent-approval`);
+  const json: ApiResponse<StudentParentResendStatus> = await res.json();
+  if (!res.ok || !json.success || !json.data) {
+    throw new Error(json.error?.message ?? "Failed to load resend status");
+  }
+  return json.data;
+}
+
 export async function resendExtensionParentApproval(
   id: string,
   parentId?: string

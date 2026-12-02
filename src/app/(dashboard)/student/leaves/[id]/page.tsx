@@ -28,6 +28,7 @@ import { LeaveExtensionsList } from "@/features/leaves/components/LeaveExtension
 import { LeaveQrPass } from "@/features/leaves/components/LeaveQrPass";
 import { LeaveSummary } from "@/features/leaves/components/LeaveSummary";
 import { LeaveTimeline } from "@/features/leaves/components/LeaveTimeline";
+import { StudentResendParentSmsAction } from "@/features/leaves/components/StudentResendParentSmsAction";
 import { useLeave } from "@/features/leaves/hooks/use-leaves";
 import { cancelLeave } from "@/lib/api/leave-api";
 
@@ -222,7 +223,7 @@ export default function StudentLeaveDetailPage() {
               <p className="text-caption text-ink/80 leading-relaxed">
                 {isParentExpired ? (
                   <>
-                    The approval link sent to your parent{parentApproval?.approverName ? ` (${parentApproval.approverName})` : ""} has expired ({PARENT_APPROVAL_TOKEN_EXPIRY_HOURS}-hour lifespan limit). Please contact your hostel warden or administration to request a re-issue or override.
+                    The approval link sent to your parent{parentApproval?.approverName ? ` (${parentApproval.approverName})` : ""} has expired ({PARENT_APPROVAL_TOKEN_EXPIRY_HOURS}-hour lifespan limit). You can resend the SMS below or contact your hostel warden.
                   </>
                 ) : (
                   <>
@@ -230,6 +231,11 @@ export default function StudentLeaveDetailPage() {
                   </>
                 )}
               </p>
+              <StudentResendParentSmsAction
+                kind="leave"
+                entityId={id}
+                onResent={() => mutate()}
+              />
             </div>
           </div>
         </div>
@@ -246,6 +252,13 @@ export default function StudentLeaveDetailPage() {
               <p className="text-caption text-ink/80 leading-relaxed">
                 An approval link was sent to your parent via SMS for this extension request. Approval links have a short lifespan and <strong className="font-semibold text-ink">expire within {PARENT_APPROVAL_TOKEN_EXPIRY_HOURS} hours</strong>. Please remind them to review and approve before the link expires.
               </p>
+              {pendingExtension && (
+                <StudentResendParentSmsAction
+                  kind="extension"
+                  entityId={pendingExtension.id}
+                  onResent={() => mutate()}
+                />
+              )}
             </div>
           </div>
         </div>

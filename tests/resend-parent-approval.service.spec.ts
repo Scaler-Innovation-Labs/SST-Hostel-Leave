@@ -4,7 +4,7 @@ import { LEAVE_APPROVAL_DECISION } from "@/constants/leave/leave-approval-decisi
 import { LEAVE_REQUEST_STATUS } from "@/constants/leave/leave-status";
 import { WORKFLOW_STEP_KEY } from "@/constants/workflow/workflow-step-key";
 import { ROLES } from "@/lib/auth/roles";
-import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError, TooManyRequestsError, ValidationError } from "@/lib/errors";
 
 vi.mock("@/lib/db", () => {
   const fakeTx = {
@@ -75,6 +75,13 @@ const mockOutboxPublish = vi.fn();
 vi.mock("@/services/outbox/outbox.service", () => ({
   outboxService: {
     publish: (...args: any[]) => mockOutboxPublish(...args),
+  },
+}));
+
+const mockAuditFindByEntity = vi.fn().mockResolvedValue([]);
+vi.mock("@/db/repositories/audit/audit.repository", () => ({
+  auditRepository: {
+    findByEntity: (...args: any[]) => mockAuditFindByEntity(...args),
   },
 }));
 
@@ -263,5 +270,65 @@ describe("resend-parent-approval service", () => {
     await expect(
       resendParentApproval("LR1", superAdmin as any, "P2")
     ).rejects.toThrow(ValidationError);
+  });
+
+  it("enforces 5m -> 10m -> 15m cooldowns and 3-resend max for students", async () => {
+    const studentUser = { id: "U1", roles: [ROLES.STUDENT], roleScopes: [] };
+    const now = Date.now();
+    mockLeaveFindById.mockResolvedValue({
+      id: "LR1",
+      studentId: "S1",
+      status: LEAVE_REQUEST_STATUS.PENDING,
+      startAt: new Date(now).toISOString(),
+      endAt: new Date(now + 86_400_000).toISOString(),
+    });
+    mockParentApprovalFindById.mockResolvedValue({
+      id: "AP1",
+      parentDetails: { parentId: "P1", tokenHash: "hash123" },
+    });
+
+    // 1st resend within 5 mins of approval creation -> blocked
+    mockApprovalFindByEntityAndDecision.mockResolvedValue([
+      { id: "AP1", stepKey: WORKFLOW_STEP_KEY.PARENT_APPROVAL, stepOrder: 1, createdAt: new Date(now - 2 * 60_000) },
+    ]);
+    mockAuditFindByEntity.mockResolvedValue([]);
+    await expect(
+      resendParentApproval("LR1", studentUser as any)
+    ).rejects.toThrow(TooManyRequestsError);
+
+    // 1st resend after 5 mins -> allowed
+    mockApprovalFindByEntityAndDecision.mockResolvedValue([
+      { id: "AP1", stepKey: WORKFLOW_STEP_KEY.PARENT_APPROVAL, stepOrder: 1, createdAt: new Date(now - 6 * 60_000) },
+    ]);
+    await expect(
+      resendParentApproval("LR1", studentUser as any)
+    ).resolves.toMatchObject({ success: true });
+
+    // 2nd resend within 10 mins of 1st resend -> blocked
+    mockAuditFindByEntity.mockResolvedValue([
+      { createdAt: new Date(now - 7 * 60_000), metadata: { action: "RESEND_PARENT_APPROVAL", actorRole: "STUDENT" } },
+    ]);
+    await expect(
+      resendParentApproval("LR1", studentUser as any)
+    ).rejects.toThrow(TooManyRequestsError);
+
+    // 3rd resend within 15 mins of 2nd resend -> blocked
+    mockAuditFindByEntity.mockResolvedValue([
+      { createdAt: new Date(now - 12 * 60_000), metadata: { action: "RESEND_PARENT_APPROVAL", actorRole: "STUDENT" } },
+      { createdAt: new Date(now - 30 * 60_000), metadata: { action: "RESEND_PARENT_APPROVAL", actorRole: "STUDENT" } },
+    ]);
+    await expect(
+      resendParentApproval("LR1", studentUser as any)
+    ).rejects.toThrow(TooManyRequestsError);
+
+    // 4th resend (3 already used) -> blocked
+    mockAuditFindByEntity.mockResolvedValue([
+      { createdAt: new Date(now - 60 * 60_000), metadata: { action: "RESEND_PARENT_APPROVAL", actorRole: "STUDENT" } },
+      { createdAt: new Date(now - 90 * 60_000), metadata: { action: "RESEND_PARENT_APPROVAL", actorRole: "STUDENT" } },
+      { createdAt: new Date(now - 120 * 60_000), metadata: { action: "RESEND_PARENT_APPROVAL", actorRole: "STUDENT" } },
+    ]);
+    await expect(
+      resendParentApproval("LR1", studentUser as any)
+    ).rejects.toThrow(TooManyRequestsError);
   });
 });

@@ -86,6 +86,33 @@ export async function cancelLeave(id: string): Promise<unknown> {
   return json.data;
 }
 
+export type ParentResendOption = {
+  id: string;
+  name: string;
+  relationship: string | null;
+  phone: string | null;
+  isPrimary: boolean;
+};
+
+export type StudentParentResendStatus = {
+  resendsUsed: number;
+  maxResends: number;
+  cooldownMinutes: number | null;
+  nextAllowedAt: string | null;
+  parents: ParentResendOption[];
+};
+
+export async function getLeaveParentResendStatus(
+  id: string
+): Promise<StudentParentResendStatus> {
+  const res = await fetch(`${BASE}/leaves/${id}/resend-parent-approval`);
+  const json: ApiResponse<StudentParentResendStatus> = await res.json();
+  if (!res.ok || !json.success || !json.data) {
+    throw new Error(json.error?.message ?? "Failed to load resend status");
+  }
+  return json.data;
+}
+
 export async function resendParentApproval(
   id: string,
   parentId?: string

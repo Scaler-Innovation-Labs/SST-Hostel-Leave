@@ -4,7 +4,28 @@ import { requireAnyRole } from "@/lib/auth/authorization";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { ROLES } from "@/lib/auth/roles";
 import { rateLimit } from "@/lib/rate-limiter";
-import { resendExtensionParentApproval } from "@/services/parent/resend-parent-approval.service";
+import {
+  getExtensionParentResendStatus,
+  resendExtensionParentApproval,
+} from "@/services/parent/resend-parent-approval.service";
+
+export async function GET(
+  _request: Request,
+  routeContext: { params: Promise<{ id: string }> }
+) {
+  try {
+    const currentUser = requireAnyRole(await requireAuth(), [
+      ROLES.STUDENT,
+      ROLES.ADMIN,
+      ROLES.SUPER_ADMIN,
+    ]);
+    const { id } = await routeContext.params;
+    const status = await getExtensionParentResendStatus(id, currentUser);
+    return ApiResponse.success(status);
+  } catch (error) {
+    return ApiResponse.fromError(error);
+  }
+}
 
 export async function POST(
   request: Request,
