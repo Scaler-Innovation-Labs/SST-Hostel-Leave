@@ -390,6 +390,7 @@ async function handleExtensionDecision(
 
   if (
     parentLeave.status !== LEAVE_REQUEST_STATUS.APPROVED &&
+    parentLeave.status !== LEAVE_REQUEST_STATUS.NOT_AVAILED &&
     parentLeave.status !== LEAVE_REQUEST_STATUS.OVERDUE
   ) {
     throw new ConflictError(

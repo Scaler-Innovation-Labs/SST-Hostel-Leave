@@ -104,10 +104,10 @@ export async function markOverdueSingleLeave(
         student.currentLocationState === MOVEMENT_STATE.CHECKED_OUT)
     ) {
       const openPass =
-        await qrPassRepository.findOpenSessionPassForStudent(
+        (await qrPassRepository.findOpenSessionPassForStudent(
           leaveInTx.studentId,
           tx
-        );
+        )) ?? (await qrPassRepository.findByLeaveRequestId(leaveId, tx));
 
       await recordMovement({
         studentId: leaveInTx.studentId,

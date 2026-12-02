@@ -665,4 +665,53 @@ describe("createExtension service", () => {
     );
   });
 
+  it("allows extending an OVERDUE leave within 3 days of endAt", async () => {
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    mockLeaveFindById.mockResolvedValue({
+      id: "L1",
+      studentId: "S1",
+      status: "OVERDUE",
+      startAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+      endAt: twoDaysAgo,
+      leaveTypeId: "LT1",
+    });
+    mockLeaveFindByIdForUpdate.mockResolvedValue({
+      id: "L1",
+      status: "OVERDUE",
+      startAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+      endAt: twoDaysAgo,
+      leaveTypeId: "LT1",
+      studentId: "S1",
+    });
+
+    const result = await createExtension(
+      "L1",
+      { requestedEndAt: tomorrow.toISOString(), reason: "Delayed return" },
+      { id: "U1", roles: ["ADMIN"] }
+    );
+    expect(result.status).toBe("PENDING");
+  });
+
+  it("rejects extending an OVERDUE leave more than 3 days after endAt", async () => {
+    const fourDaysAgo = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000);
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    mockLeaveFindById.mockResolvedValue({
+      id: "L1",
+      studentId: "S1",
+      status: "OVERDUE",
+      startAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+      endAt: fourDaysAgo,
+      leaveTypeId: "LT1",
+    });
+
+    await expect(
+      createExtension(
+        "L1",
+        { requestedEndAt: tomorrow.toISOString(), reason: "Too late" },
+        { id: "U1", roles: ["ADMIN"] }
+      )
+    ).rejects.toThrow("Extensions can only be requested within 3 days after the leave end date");
+  });
+
 });

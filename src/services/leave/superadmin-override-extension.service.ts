@@ -64,6 +64,7 @@ export async function superadminOverrideExtension(
 
     if (
       leave.status !== LEAVE_REQUEST_STATUS.APPROVED &&
+      leave.status !== LEAVE_REQUEST_STATUS.NOT_AVAILED &&
       leave.status !== LEAVE_REQUEST_STATUS.OVERDUE &&
       leave.status !== LEAVE_REQUEST_STATUS.COMPLETED
     ) {

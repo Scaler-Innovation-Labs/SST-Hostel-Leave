@@ -20,6 +20,7 @@ export async function GET(request: Request) {
       ...(result.completed?.errors ?? []),
       ...(result.expired?.errors ?? []),
       ...(result.expiredExtensions?.errors ?? []),
+      ...(result.notAvailed?.errors ?? []),
       ...(result.overdue?.errors ?? []),
     ];
 

@@ -63,10 +63,21 @@ export async function createExtension(
 
   if (
     leave.status !== LEAVE_REQUEST_STATUS.APPROVED &&
+    leave.status !== LEAVE_REQUEST_STATUS.NOT_AVAILED &&
     leave.status !== LEAVE_REQUEST_STATUS.OVERDUE
   ) {
     throw new ConflictError(
-      "Can only extend APPROVED or OVERDUE leave requests"
+      "Can only extend APPROVED, NOT_AVAILED, or OVERDUE leave requests"
+    );
+  }
+
+  const OVERDUE_EXTENSION_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
+  if (
+    leave.status === LEAVE_REQUEST_STATUS.OVERDUE &&
+    Date.now() > new Date(leave.endAt).getTime() + OVERDUE_EXTENSION_GRACE_MS
+  ) {
+    throw new ConflictError(
+      "Extensions can only be requested within 3 days after the leave end date"
     );
   }
 
@@ -223,6 +234,7 @@ export async function createExtension(
 
     if (
       leaveInTx.status !== LEAVE_REQUEST_STATUS.APPROVED &&
+      leaveInTx.status !== LEAVE_REQUEST_STATUS.NOT_AVAILED &&
       leaveInTx.status !== LEAVE_REQUEST_STATUS.OVERDUE
     ) {
       throw new ConflictError(

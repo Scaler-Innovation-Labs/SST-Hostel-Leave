@@ -1,6 +1,7 @@
 import type { InferInsertModel, InferSelectModel } from "drizzle-orm";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 
+import { LEAVE_REQUEST_STATUS } from "@/constants/leave/leave-status";
 import { QR_STATUS } from "@/constants/movement/qr-status";
 import type { QrType } from "@/constants/movement/qr-type";
 import { hostels, leaveRequests, leaveTypes, qrPasses, students, users } from "@/db";
@@ -420,7 +421,11 @@ export const qrPassRepository = {
   > {
     const now = new Date();
     const conditions: ReturnType<typeof and>[] = [
-      isNotNull(qrPasses.firstScanAt),
+      or(isNotNull(qrPasses.firstScanAt), eq(qrPasses.qrType, "LEAVE_RETURN")),
+      inArray(leaveRequests.status, [
+        LEAVE_REQUEST_STATUS.APPROVED,
+        LEAVE_REQUEST_STATUS.OVERDUE,
+      ]),
       isNull(qrPasses.closedAt),
       isOverdueInIstCondition(leaveRequests.endAt, now),
       buildNotHasActivePendingExtensionCondition(dbClient, now),
@@ -477,7 +482,11 @@ export const qrPassRepository = {
   ): Promise<number> {
     const now = new Date();
     const conditions: ReturnType<typeof and>[] = [
-      isNotNull(qrPasses.firstScanAt),
+      or(isNotNull(qrPasses.firstScanAt), eq(qrPasses.qrType, "LEAVE_RETURN")),
+      inArray(leaveRequests.status, [
+        LEAVE_REQUEST_STATUS.APPROVED,
+        LEAVE_REQUEST_STATUS.OVERDUE,
+      ]),
       isNull(qrPasses.closedAt),
       isOverdueInIstCondition(leaveRequests.endAt, now),
       buildNotHasActivePendingExtensionCondition(dbClient, now),

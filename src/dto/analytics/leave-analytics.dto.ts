@@ -14,6 +14,7 @@ export type LeaveAnalytics = {
   totalLeaves: number;
   pending: number;
   approved: number;
+  notAvailed: number;
   rejected: number;
   cancelled: number;
   completed: number;

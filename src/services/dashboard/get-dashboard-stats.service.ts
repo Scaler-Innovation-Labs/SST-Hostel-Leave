@@ -91,7 +91,7 @@ async function getStudentStats(userId: string): Promise<StudentDashboardStats> {
     throw new NotFoundError("Student");
   }
 
-  const [pendingLeavesResult, approvedLeavesResult] = await Promise.all([
+  const [pendingLeavesResult, approvedLeavesResult, notAvailedLeavesResult] = await Promise.all([
     leaveRepository.findByFilters({
       studentId: student.id,
       status: LEAVE_REQUEST_STATUS.PENDING,
@@ -104,12 +104,21 @@ async function getStudentStats(userId: string): Promise<StudentDashboardStats> {
       page: 1,
       limit: 100,
     }),
+    leaveRepository.findByFilters({
+      studentId: student.id,
+      status: LEAVE_REQUEST_STATUS.NOT_AVAILED,
+      page: 1,
+      limit: 100,
+    }),
   ]);
 
   const latestMovement = await movementEventRepository.findLatestByStudentId(student.id);
 
   const qrPassesList = await qrPassRepository.findByStudentId(student.id);
-  const approvedLeavesList = approvedLeavesResult.items;
+  const approvedLeavesList = [
+    ...approvedLeavesResult.items,
+    ...notAvailedLeavesResult.items,
+  ];
   const now = new Date();
 
   // Contract §5: current leave resolution order — the leave owning the open
@@ -291,6 +300,7 @@ async function getStaffStats(
     totalUsers: locationAndUserStats.totalUsers,
     totalLeaves: leaveStats.total,
     approvedLeaves: leaveStats.approved,
+    notAvailedLeaves: leaveStats.notAvailed ?? 0,
     rejectedLeaves: leaveStats.rejected,
     expiredLeaves: leaveStats.expired,
     completedLeaves: leaveStats.completed,

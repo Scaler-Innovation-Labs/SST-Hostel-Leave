@@ -62,6 +62,7 @@ export type StaffDashboardStats = {
   totalUsers: number;
   totalLeaves: number;
   approvedLeaves: number;
+  notAvailedLeaves?: number;
   rejectedLeaves: number;
   expiredLeaves: number;
   completedLeaves: number;

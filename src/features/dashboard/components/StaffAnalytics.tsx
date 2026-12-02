@@ -50,6 +50,7 @@ type StaffAnalyticsProps = {
 type StatusFilter =
   | ""
   | "APPROVED"
+  | "NOT_AVAILED"
   | "COMPLETED"
   | "REJECTED"
   | "PENDING"
@@ -63,6 +64,7 @@ const STATUS_FILTERS: Array<{
 }> = [
   { value: "", label: "All Leaves" },
   { value: LEAVE_REQUEST_STATUS.APPROVED, label: "Approved" },
+  { value: LEAVE_REQUEST_STATUS.NOT_AVAILED, label: "Not Availed" },
   { value: LEAVE_REQUEST_STATUS.COMPLETED, label: "Completed" },
   { value: LEAVE_REQUEST_STATUS.REJECTED, label: "Rejected" },
   { value: LEAVE_REQUEST_STATUS.PENDING, label: "Pending Approvals" },
@@ -142,7 +144,16 @@ export function StaffAnalytics({
         />
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <InfoCard
+          label="Not Availed"
+          value={s.notAvailedLeaves ?? 0}
+          icon={<Clock className="h-4 w-4" />}
+          tone="warning"
+          compact
+          onClick={() => toggleFilter(LEAVE_REQUEST_STATUS.NOT_AVAILED)}
+          active={statusFilter === LEAVE_REQUEST_STATUS.NOT_AVAILED}
+        />
         <InfoCard
           label="Completed"
           value={s.completedLeaves ?? 0}

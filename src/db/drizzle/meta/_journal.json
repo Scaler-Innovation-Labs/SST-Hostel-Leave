@@ -57,6 +57,13 @@
       "when": 1793974800000,
       "tag": "0007_approvals_queue_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796136000000,
+      "tag": "0008_add_not_availed_leave_status",
+      "breakpoints": true
     }
   ]
 }

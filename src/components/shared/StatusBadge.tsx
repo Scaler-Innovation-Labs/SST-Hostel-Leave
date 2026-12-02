@@ -21,6 +21,7 @@ import { StatusBadge as SstStatusBadge } from "@/design-system/sst";
  */
 const PRESENTATION = {
   approved: { tone: "success", label: "Approved", Icon: Check },
+  not_availed: { tone: "warning", label: "Not availed", Icon: Clock },
   pending: { tone: "warning", label: "Awaiting approval", Icon: Clock },
   rejected: { tone: "danger", label: "Rejected", Icon: X },
   active: { tone: "accent", label: "Active", Icon: ScanLine },

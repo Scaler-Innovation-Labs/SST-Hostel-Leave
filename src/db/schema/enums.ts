@@ -32,6 +32,7 @@ export const leaveStatusEnum = pgEnum(
   [
     "PENDING",
     "APPROVED",
+    "NOT_AVAILED",
     "REJECTED",
     "CANCELLED",
     "EXPIRED",

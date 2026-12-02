@@ -130,6 +130,7 @@ export const leaveRepository = {
 					inArray(leaveRequests.status, [
 						LEAVE_REQUEST_STATUS.PENDING,
 						LEAVE_REQUEST_STATUS.APPROVED,
+						LEAVE_REQUEST_STATUS.NOT_AVAILED,
 						LEAVE_REQUEST_STATUS.OVERDUE,
 					]),
 					gte(leaveRequests.endAt, startAt),
@@ -271,14 +272,23 @@ export const leaveRepository = {
 				and(
 					or(
 						eq(leaveRequests.status, LEAVE_REQUEST_STATUS.APPROVED),
+						eq(leaveRequests.status, LEAVE_REQUEST_STATUS.NOT_AVAILED),
 						eq(leaveRequests.status, LEAVE_REQUEST_STATUS.PENDING)
 					),
 					lt(leaveRequests.endAt, startOfDayIst(before)),
 					isNull(leaveRequests.actualReturnAt),
-					// EXPIRED = approved but never checked out. Exclude leaves
-					// that have an active QR pass (i.e. the student left), and
-					// non-QR leaves — those auto-COMPLETE instead (T16).
+					// EXPIRED = approved/not-availed but never checked out (or pending past endAt).
+					// Exclude non-QR leaves (auto-COMPLETE, T16) and APPROVED RETURN_ONLY /
+					// LATE_ENTRY leaves (those go to OVERDUE instead if not scanned).
 					ne(leaveTypes.qrMode, QR_MODE.NONE),
+					or(
+						eq(leaveRequests.status, LEAVE_REQUEST_STATUS.PENDING),
+						and(
+							ne(leaveTypes.qrMode, QR_MODE.RETURN_ONLY),
+							ne(leaveTypes.code, "LATE_ENTRY"),
+							ne(leaveTypes.code, "LATE_STAY_COLLEGE")
+						)
+					),
 					isNull(qrPasses.firstScanAt)
 				)
 			)
@@ -338,15 +348,22 @@ async findAutoCompleteDueNonQrLeaves(
 		const query = dbClient
 			.select()
 			.from(leaveRequests)
+			.innerJoin(leaveTypes, eq(leaveRequests.leaveTypeId, leaveTypes.id))
 			.innerJoin(qrPasses, eq(qrPasses.leaveRequestId, leaveRequests.id))
 			.where(
 				and(
 					eq(leaveRequests.status, LEAVE_REQUEST_STATUS.APPROVED),
 					isOverdueInIstCondition(leaveRequests.endAt, before),
 					isNull(leaveRequests.actualReturnAt),
-					// OVERDUE = checked out for this leave (QR first-scanned)
-					// but not returned (pass not closed) after the end date has fully passed in IST.
-					isNotNull(qrPasses.firstScanAt),
+					// OVERDUE = checked out for this leave (QR first-scanned) OR
+					// RETURN_ONLY / LATE_ENTRY (already outside hostel on approval),
+					// and not returned (pass not closed) after endAt passed in IST.
+					or(
+						isNotNull(qrPasses.firstScanAt),
+						eq(leaveTypes.qrMode, QR_MODE.RETURN_ONLY),
+						eq(leaveTypes.code, "LATE_ENTRY"),
+						eq(leaveTypes.code, "LATE_STAY_COLLEGE")
+					),
 					isNull(qrPasses.closedAt),
 					// A student with an active pending extension cannot go to overdue
 					// until it is rejected or its parent link has expired.
@@ -354,6 +371,39 @@ async findAutoCompleteDueNonQrLeaves(
 				)
 			)
 			.orderBy(leaveRequests.endAt);
+
+		const rows = limit ? await query.limit(limit) : await query;
+
+		return rows.map((row) => row.leave_requests);
+	},
+
+	async findNotAvailedCandidates(
+		asOf: Date,
+		dbClient: Pick<typeof db, "select"> = db,
+		limit?: number
+	): Promise<LeaveRequest[]> {
+		const query = dbClient
+			.select()
+			.from(leaveRequests)
+			.innerJoin(leaveTypes, eq(leaveRequests.leaveTypeId, leaveTypes.id))
+			.innerJoin(students, eq(leaveRequests.studentId, students.id))
+			.leftJoin(qrPasses, eq(qrPasses.leaveRequestId, leaveRequests.id))
+			.where(
+				and(
+					eq(leaveRequests.status, LEAVE_REQUEST_STATUS.APPROVED),
+					lte(leaveRequests.startAt, asOf),
+					gte(leaveRequests.endAt, asOf),
+					isNull(leaveRequests.actualReturnAt),
+					isNull(qrPasses.firstScanAt),
+					eq(students.currentLocationState, "IN_HOSTEL"),
+					ne(leaveTypes.qrMode, QR_MODE.NONE),
+					ne(leaveTypes.qrMode, QR_MODE.RETURN_ONLY),
+					ne(leaveTypes.qrMode, QR_MODE.DAILY_RECURRING),
+					ne(leaveTypes.code, "LATE_ENTRY"),
+					ne(leaveTypes.code, "LATE_STAY_COLLEGE")
+				)
+			)
+			.orderBy(leaveRequests.startAt);
 
 		const rows = limit ? await query.limit(limit) : await query;
 
@@ -653,6 +703,7 @@ async findAutoCompleteDueNonQrLeaves(
   ): Promise<{
     total: number;
     approved: number;
+    notAvailed: number;
     rejected: number;
     expired: number;
     completed: number;
@@ -674,6 +725,7 @@ async findAutoCompleteDueNonQrLeaves(
       .select({
         total: sql<number>`count(*)`,
         approved: sql<number>`count(*) filter (where ${leaveRequests.status} = ${LEAVE_REQUEST_STATUS.APPROVED})`,
+        notAvailed: sql<number>`count(*) filter (where ${leaveRequests.status} = ${LEAVE_REQUEST_STATUS.NOT_AVAILED})`,
         rejected: sql<number>`count(*) filter (where ${leaveRequests.status} = ${LEAVE_REQUEST_STATUS.REJECTED})`,
         expired: sql<number>`count(*) filter (where ${leaveRequests.status} = ${LEAVE_REQUEST_STATUS.EXPIRED})`,
         completed: sql<number>`count(*) filter (where ${leaveRequests.status} = ${LEAVE_REQUEST_STATUS.COMPLETED})`,
@@ -690,12 +742,71 @@ async findAutoCompleteDueNonQrLeaves(
     return {
       total: Number(row?.total ?? 0),
       approved: Number(row?.approved ?? 0),
+      notAvailed: Number(row?.notAvailed ?? 0),
       rejected: Number(row?.rejected ?? 0),
       expired: Number(row?.expired ?? 0),
       completed: Number(row?.completed ?? 0),
       cancelled: Number(row?.cancelled ?? 0),
       overdue: Number(row?.overdue ?? 0),
     };
+  },
+
+  /**
+   * Approved leaves where the student stayed in the hostel (NOT_AVAILED),
+   * scoped to the given hostels for staff roles.
+   */
+  async findNotAvailedLeaves(
+    opts: { hostelIds?: string[]; limit?: number; offset?: number } = {},
+    dbClient: Pick<typeof db, "select"> = db
+  ): Promise<
+    Array<{
+      id: string;
+      studentId: string;
+      status: string;
+      studentName: string | null;
+      studentRollNumber: string | null;
+      roomNumber: string | null;
+      hostelId: string | null;
+      hostelName: string | null;
+      leaveTypeName: string | null;
+      requestNumber: string | null;
+      leaveStartAt: Date | null;
+      leaveEndAt: Date | null;
+      approvedAt: Date | null;
+    }>
+  > {
+    const conditions: ReturnType<typeof and>[] = [
+      eq(leaveRequests.status, LEAVE_REQUEST_STATUS.NOT_AVAILED),
+    ];
+    if (opts.hostelIds?.length) {
+      conditions.push(inArray(users.hostelId, opts.hostelIds));
+    }
+
+    return dbClient
+      .select({
+        id: leaveRequests.id,
+        studentId: leaveRequests.studentId,
+        status: leaveRequests.status,
+        studentName: users.fullName,
+        studentRollNumber: students.rollNumber,
+        roomNumber: students.roomNumber,
+        hostelId: users.hostelId,
+        hostelName: hostels.name,
+        leaveTypeName: leaveTypes.name,
+        requestNumber: leaveRequests.requestNumber,
+        leaveStartAt: leaveRequests.startAt,
+        leaveEndAt: leaveRequests.endAt,
+        approvedAt: leaveRequests.approvedAt,
+      })
+      .from(leaveRequests)
+      .leftJoin(leaveTypes, eq(leaveRequests.leaveTypeId, leaveTypes.id))
+      .leftJoin(students, eq(leaveRequests.studentId, students.id))
+      .leftJoin(users, eq(students.userId, users.id))
+      .leftJoin(hostels, eq(users.hostelId, hostels.id))
+      .where(and(...conditions))
+      .orderBy(asc(leaveRequests.startAt))
+      .limit(opts.limit ?? 200)
+      .offset(opts.offset ?? 0);
   },
 };
 

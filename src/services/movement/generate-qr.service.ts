@@ -64,7 +64,10 @@ export async function generateQrPass(
 			throw new AuthorizationError("You can only generate QR passes for your own leaves");
 		}
 
-		if (leaveRequest.status !== LEAVE_REQUEST_STATUS.APPROVED) {
+		if (
+			leaveRequest.status !== LEAVE_REQUEST_STATUS.APPROVED &&
+			leaveRequest.status !== LEAVE_REQUEST_STATUS.NOT_AVAILED
+		) {
 			throw new ValidationError(
 				"Leave request must be approved to generate QR"
 			);

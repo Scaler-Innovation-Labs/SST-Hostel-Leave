@@ -26,6 +26,7 @@ import { useLeaveAnalytics } from "@/features/analytics/hooks/use-analytics";
 const STATUS_SERIES: SeriesDef[] = [
   { key: "PENDING", label: "Pending", color: CHART.warning },
   { key: "APPROVED", label: "Approved", color: CHART.success },
+  { key: "NOT_AVAILED", label: "Not Availed", color: CHART.info },
   { key: "COMPLETED", label: "Completed", color: CHART.accent },
   { key: "OVERDUE", label: "Overdue", color: CHART.info },
   { key: "REJECTED", label: "Rejected", color: CHART.danger },
@@ -73,7 +74,8 @@ export function LeavesTab({ period, startDate, endDate }: LeavesTabProps) {
         <InfoCard label="Pending" value={d.pending} icon={<Clock className="h-4 w-4" />} tone="warning" />
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+        <InfoCard label="Not Availed" value={d.notAvailed ?? 0} icon={<Clock className="h-4 w-4" />} tone="warning" />
         <InfoCard label="Rejected" value={d.rejected} icon={<ThumbsDown className="h-4 w-4" />} tone="danger" />
         <InfoCard label="Expired" value={d.expired} icon={<TimerOff className="h-4 w-4" />} tone="warning" />
         <InfoCard label="Cancelled" value={d.cancelled} icon={<XCircle className="h-4 w-4" />} />

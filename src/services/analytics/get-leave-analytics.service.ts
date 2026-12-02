@@ -51,6 +51,7 @@ export async function getLeaveAnalytics(
     totalLeaves,
     pending: statusMap.get(LEAVE_REQUEST_STATUS.PENDING) ?? 0,
     approved: statusMap.get(LEAVE_REQUEST_STATUS.APPROVED) ?? 0,
+    notAvailed: statusMap.get(LEAVE_REQUEST_STATUS.NOT_AVAILED) ?? 0,
     rejected: statusMap.get(LEAVE_REQUEST_STATUS.REJECTED) ?? 0,
     cancelled: statusMap.get(LEAVE_REQUEST_STATUS.CANCELLED) ?? 0,
     completed: statusMap.get(LEAVE_REQUEST_STATUS.COMPLETED) ?? 0,

@@ -49,7 +49,10 @@ export async function cancelLeave(
     );
   }
 
-  if (leave.status === LEAVE_REQUEST_STATUS.APPROVED) {
+  if (
+    leave.status === LEAVE_REQUEST_STATUS.APPROVED ||
+    leave.status === LEAVE_REQUEST_STATUS.NOT_AVAILED
+  ) {
     const student = await studentRepository.findById(leave.studentId);
 
     if (!student) throw new NotFoundError("Student");
@@ -93,7 +96,10 @@ export async function cancelLeave(
       );
     }
 
-    if (leaveInTx.status === LEAVE_REQUEST_STATUS.APPROVED) {
+    if (
+      leaveInTx.status === LEAVE_REQUEST_STATUS.APPROVED ||
+      leaveInTx.status === LEAVE_REQUEST_STATUS.NOT_AVAILED
+    ) {
       const student = await studentRepository.findById(
         leaveInTx.studentId,
         tx
@@ -176,7 +182,10 @@ export async function cancelLeave(
 
     let qrInvalidated = false;
 
-    if (leaveInTx.status === LEAVE_REQUEST_STATUS.APPROVED) {
+    if (
+      leaveInTx.status === LEAVE_REQUEST_STATUS.APPROVED ||
+      leaveInTx.status === LEAVE_REQUEST_STATUS.NOT_AVAILED
+    ) {
       const qrPass = await qrPassRepository.findByLeaveRequestId(
         leaveId,
         tx

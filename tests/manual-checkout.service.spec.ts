@@ -45,6 +45,8 @@ vi.mock("@/db/repositories/movement/qr-pass.repository", () => ({
 vi.mock("@/db/repositories/leave/leave.repository", () => ({
   leaveRepository: {
     findById: (...args: any[]) => mockLeaveFindById(...args),
+    findByIdForUpdate: (...args: any[]) => mockLeaveFindById(...args),
+    updateById: vi.fn().mockResolvedValue(undefined),
   },
 }));
 

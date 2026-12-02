@@ -18,6 +18,7 @@ import {
   Scale,
   ScanLine,
   ShieldCheck,
+  UserCheck,
   Users,
   UsersRound,
   Workflow,
@@ -125,6 +126,7 @@ const ADMIN: NavigationGroup[] = [
         Icon: Clock,
       },
       { label: "Overdue", href: ROUTES.ADMIN_OVERDUE, Icon: AlertTriangle },
+      { label: "Not Availed", href: ROUTES.ADMIN_NOT_AVAILED, Icon: UserCheck },
     ],
   },
   {
@@ -203,6 +205,11 @@ const SUPER_ADMIN: NavigationGroup[] = [
         label: "Overdue",
         href: ROUTES.SUPER_ADMIN_OVERDUE,
         Icon: AlertTriangle,
+      },
+      {
+        label: "Not Availed",
+        href: ROUTES.SUPER_ADMIN_NOT_AVAILED,
+        Icon: UserCheck,
       },
     ],
   },

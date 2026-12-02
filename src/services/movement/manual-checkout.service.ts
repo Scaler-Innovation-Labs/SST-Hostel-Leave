@@ -44,7 +44,10 @@ export async function manualCheckout(
     if (!leave || leave.studentId !== input.studentId) {
       throw new NotFoundError("Approved leave");
     }
-    if (leave.status !== LEAVE_REQUEST_STATUS.APPROVED) {
+    if (
+      leave.status !== LEAVE_REQUEST_STATUS.APPROVED &&
+      leave.status !== LEAVE_REQUEST_STATUS.NOT_AVAILED
+    ) {
       throw new ConflictError("Leave is not approved for checkout");
     }
   }
@@ -70,6 +73,14 @@ export async function manualCheckout(
         if (!activePass.firstScanAt) {
           await qrPassRepository.markAsFirstScanned(activePass.id, tx);
         }
+      }
+      const leaveInTx = await leaveRepository.findByIdForUpdate(input.leaveRequestId, tx);
+      if (leaveInTx && leaveInTx.status === LEAVE_REQUEST_STATUS.NOT_AVAILED) {
+        await leaveRepository.updateById(
+          leaveInTx.id,
+          { status: LEAVE_REQUEST_STATUS.APPROVED },
+          tx
+        );
       }
     }
 

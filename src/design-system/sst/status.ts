@@ -47,6 +47,7 @@ export const LEAVE_STATUS_PRESENTATION: Record<
 > = {
   PENDING: { tone: "warning", label: "Awaiting approval", Icon: Clock },
   APPROVED: { tone: "success", label: "Approved", Icon: Check },
+  NOT_AVAILED: { tone: "warning", label: "Not availed", Icon: Clock },
   REJECTED: { tone: "danger", label: "Rejected", Icon: X },
   CANCELLED: { tone: "neutral", label: "Cancelled", Icon: X },
   EXPIRED: { tone: "neutral", label: "Expired", Icon: CalendarX },

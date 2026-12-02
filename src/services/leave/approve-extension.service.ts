@@ -74,6 +74,7 @@ export async function approveExtension(
     // Without this guard a cancelled, rejected, or expired leave can be set back to APPROVED below.
     if (
       leave.status !== LEAVE_REQUEST_STATUS.APPROVED &&
+      leave.status !== LEAVE_REQUEST_STATUS.NOT_AVAILED &&
       leave.status !== LEAVE_REQUEST_STATUS.OVERDUE &&
       leave.status !== LEAVE_REQUEST_STATUS.COMPLETED
     ) {

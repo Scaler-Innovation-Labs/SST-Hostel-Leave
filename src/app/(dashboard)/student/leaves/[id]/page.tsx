@@ -99,12 +99,18 @@ export default function StudentLeaveDetailPage() {
 
   const status = (leave.status as string)?.toUpperCase();
   const isApproved = status === LEAVE_REQUEST_STATUS.APPROVED;
-  // An overdue leave can still be extended — the overdue notice asks the
-  // student to do exactly that — but it can no longer be cancelled.
+  const isNotAvailed = status === LEAVE_REQUEST_STATUS.NOT_AVAILED;
+  // An overdue leave can still be extended within 3 days of endAt, but can no
+  // longer be cancelled.
   const isOverdue = status === LEAVE_REQUEST_STATUS.OVERDUE;
   const isPending = status === LEAVE_REQUEST_STATUS.PENDING;
-  const isExtendable = isApproved || isOverdue;
-  const isCancellable = isPending || isApproved;
+  const OVERDUE_EXTENSION_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
+  const withinOverdueExtensionWindow =
+    !isOverdue ||
+    (Boolean(leave.endAt) &&
+      now <= new Date(leave.endAt as string).getTime() + OVERDUE_EXTENSION_GRACE_MS);
+  const isExtendable = (isApproved || isNotAvailed || isOverdue) && withinOverdueExtensionWindow;
+  const isCancellable = isPending || isApproved || isNotAvailed;
 
   const isParentStep = Boolean(
     (leave.currentStepKey as string | null)?.toUpperCase().includes("PARENT")

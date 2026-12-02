@@ -64,6 +64,13 @@ describe("leave-state-machine", () => {
     expect(canTransition("APPROVED", LEAVE_ACTION.COMPLETE)).toBe(true);
     expect(canTransition("APPROVED", LEAVE_ACTION.EXPIRE)).toBe(true);
     expect(canTransition("APPROVED", LEAVE_ACTION.EXTEND)).toBe(true);
+    expect(canTransition("APPROVED", LEAVE_ACTION.MARK_NOT_AVAILED)).toBe(true);
+    expect(canTransition("NOT_AVAILED", LEAVE_ACTION.AVAIL)).toBe(true);
+    expect(canTransition("NOT_AVAILED", LEAVE_ACTION.EXPIRE)).toBe(true);
+    expect(canTransition("NOT_AVAILED", LEAVE_ACTION.CANCEL)).toBe(true);
+    expect(getNextState("APPROVED", LEAVE_ACTION.MARK_NOT_AVAILED)).toBe("NOT_AVAILED");
+    expect(getNextState("NOT_AVAILED", LEAVE_ACTION.AVAIL)).toBe("APPROVED");
+    expect(getNextState("NOT_AVAILED", LEAVE_ACTION.EXPIRE)).toBe("EXPIRED");
     expect(canTransition("REJECTED", LEAVE_ACTION.APPROVE)).toBe(false);
     expect(canTransition("CANCELLED", LEAVE_ACTION.APPROVE)).toBe(false);
     expect(canTransition("UNKNOWN_STATUS", LEAVE_ACTION.APPROVE)).toBe(false);

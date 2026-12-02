@@ -137,6 +137,7 @@ export async function previewQrScan(token: string): Promise<QrScanPreview> {
 	if (
 		leave &&
 		leave.status !== LEAVE_REQUEST_STATUS.APPROVED &&
+		leave.status !== LEAVE_REQUEST_STATUS.NOT_AVAILED &&
 		leave.status !== LEAVE_REQUEST_STATUS.OVERDUE
 	) {
 		return {
@@ -621,6 +622,7 @@ export async function scanQrPass(
 
 			if (
 				exitLeave.status !== LEAVE_REQUEST_STATUS.APPROVED &&
+				exitLeave.status !== LEAVE_REQUEST_STATUS.NOT_AVAILED &&
 				exitLeave.status !== LEAVE_REQUEST_STATUS.OVERDUE
 			) {
 				throw new ConflictError(
@@ -653,6 +655,14 @@ export async function scanQrPass(
 			const firstScanned = await qrPassRepository.markAsFirstScanned(pass.id, tx);
 			if (!firstScanned) {
 				throw new ConflictError("QR pass was concurrently scanned or invalidated");
+			}
+
+			if (exitLeave.status === LEAVE_REQUEST_STATUS.NOT_AVAILED) {
+				await leaveRepository.updateById(
+					exitLeave.id,
+					{ status: LEAVE_REQUEST_STATUS.APPROVED },
+					tx
+				);
 			}
 
 			const movementEvent = await recordMovement({
@@ -786,6 +796,7 @@ export async function scanQrPass(
 
 			if (
 				leave.status !== LEAVE_REQUEST_STATUS.APPROVED &&
+				leave.status !== LEAVE_REQUEST_STATUS.NOT_AVAILED &&
 				leave.status !== LEAVE_REQUEST_STATUS.OVERDUE
 			) {
 				throw new ConflictError(
