@@ -768,6 +768,7 @@ async findAutoCompleteDueNonQrLeaves(
       roomNumber: string | null;
       hostelId: string | null;
       hostelName: string | null;
+      leaveTypeId: string;
       leaveTypeName: string | null;
       requestNumber: string | null;
       leaveStartAt: Date | null;
@@ -792,6 +793,7 @@ async findAutoCompleteDueNonQrLeaves(
         roomNumber: students.roomNumber,
         hostelId: users.hostelId,
         hostelName: hostels.name,
+        leaveTypeId: leaveRequests.leaveTypeId,
         leaveTypeName: leaveTypes.name,
         requestNumber: leaveRequests.requestNumber,
         leaveStartAt: leaveRequests.startAt,
@@ -807,6 +809,35 @@ async findAutoCompleteDueNonQrLeaves(
       .orderBy(asc(leaveRequests.startAt))
       .limit(opts.limit ?? 200)
       .offset(opts.offset ?? 0);
+  },
+
+  /**
+   * Lightweight count of NOT_AVAILED leaves for nav badges, scoped to the
+   * given hostels when provided.
+   */
+  async countNotAvailedLeaves(
+    opts: { hostelIds?: string[] } = {},
+    dbClient: Pick<typeof db, "select"> = db
+  ): Promise<number> {
+    const conditions: ReturnType<typeof and>[] = [
+      eq(leaveRequests.status, LEAVE_REQUEST_STATUS.NOT_AVAILED),
+    ];
+    if (opts.hostelIds?.length) {
+      conditions.push(inArray(users.hostelId, opts.hostelIds));
+    }
+
+    const base = dbClient
+      .select({ count: sql<number>`count(*)` })
+      .from(leaveRequests);
+
+    const rows = opts.hostelIds?.length
+      ? await base
+          .leftJoin(students, eq(leaveRequests.studentId, students.id))
+          .leftJoin(users, eq(students.userId, users.id))
+          .where(and(...conditions))
+      : await base.where(and(...conditions));
+
+    return Number(rows[0]?.count ?? 0);
   },
 };
 

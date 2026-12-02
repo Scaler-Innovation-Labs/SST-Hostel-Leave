@@ -11,6 +11,13 @@ vi.mock("@/db/repositories/leave/leave-approval.repository", () => ({
   },
 }));
 
+const mockCountNotAvailedLeaves = vi.fn();
+vi.mock("@/db/repositories/leave/leave.repository", () => ({
+  leaveRepository: {
+    countNotAvailedLeaves: (...args: any[]) => mockCountNotAvailedLeaves(...args),
+  },
+}));
+
 const mockCountOverdueReturns = vi.fn();
 vi.mock("@/services/movement/count-overdue-returns.service", () => ({
   countOverdueReturns: (...args: any[]) => mockCountOverdueReturns(...args),
@@ -31,6 +38,7 @@ describe("getNavBadges Service", () => {
     mockCountPendingApprovals.mockResolvedValue(5);
     mockCountPendingExtensionApprovals.mockResolvedValue(2);
     mockCountOverdueReturns.mockResolvedValue(3);
+    mockCountNotAvailedLeaves.mockResolvedValue(4);
     mockIsStaffScopeRestricted.mockReturnValue(false);
     mockGetScopedHostelIds.mockReturnValue([]);
   });
@@ -48,6 +56,7 @@ describe("getNavBadges Service", () => {
       approvals: 5,
       extensionApprovals: 2,
       overdue: 3,
+      notAvailed: 4,
     });
 
     expect(mockCountPendingApprovals).toHaveBeenCalledWith({
@@ -79,6 +88,7 @@ describe("getNavBadges Service", () => {
       approvals: 5,
       extensionApprovals: 2,
       overdue: 3,
+      notAvailed: 4,
     });
 
     expect(mockCountPendingApprovals).toHaveBeenCalledWith({
@@ -103,6 +113,7 @@ describe("getNavBadges Service", () => {
       approvals: 5,
       extensionApprovals: 2,
       overdue: 3,
+      notAvailed: 4,
     });
 
     expect(mockCountPendingApprovals).toHaveBeenCalledWith({

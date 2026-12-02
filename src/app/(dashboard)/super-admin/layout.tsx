@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ROUTES } from "@/constants/routes";
 import { ApprovalCountBadge } from "@/features/approvals/components/ApprovalCountBadge";
 import { ExtensionApprovalCountBadge } from "@/features/extensions/components/ExtensionApprovalCountBadge";
+import { NotAvailedCountBadge } from "@/features/students/components/NotAvailedCountBadge";
 import { OverdueCountBadge } from "@/features/students/components/OverdueCountBadge";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { ROLES } from "@/lib/auth/roles";
@@ -29,6 +30,7 @@ export default async function SuperAdminLayout({
     [ROUTES.SUPER_ADMIN_APPROVALS]: <ApprovalCountBadge />,
     [ROUTES.SUPER_ADMIN_EXTENSION_APPROVALS]: <ExtensionApprovalCountBadge />,
     [ROUTES.SUPER_ADMIN_OVERDUE]: <OverdueCountBadge />,
+    [ROUTES.SUPER_ADMIN_NOT_AVAILED]: <NotAvailedCountBadge />,
   };
 
   return (

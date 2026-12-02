@@ -20,7 +20,15 @@ import { LoadingState } from "@/components/shared/LoadingState";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Avatar } from "@/design-system/sst";
+import { useLeaveTypes } from "@/features/leaves/hooks/use-leaves";
 import { useHostels } from "@/hooks/use-hostels";
 import { useNotAvailedLeaves } from "@/hooks/use-not-availed-leaves";
 import { formatDateTime } from "@/lib/date-utils";
@@ -30,6 +38,9 @@ type NotAvailedLeavesPageProps = {
   detailBasePath: string;
 };
 
+type SortOption = "start_asc" | "start_desc" | "name_asc";
+const ALL_LEAVE_TYPES_VALUE = "__all__";
+
 /**
  * Students whose leave was approved and whose leave window has started, but
  * who are still in the hostel without checking out (status = NOT_AVAILED).
@@ -38,25 +49,56 @@ type NotAvailedLeavesPageProps = {
 export function NotAvailedLeavesPage({ detailBasePath }: NotAvailedLeavesPageProps) {
   const [search, setSearch] = useState("");
   const [hostelId, setHostelId] = useState("");
+  const [leaveTypeId, setLeaveTypeId] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [sortBy, setSortBy] = useState<SortOption>("start_asc");
 
   const { data, error, isLoading, mutate } = useNotAvailedLeaves();
   const { hostels } = useHostels();
+  const { leaveTypes } = useLeaveTypes();
 
   const notAvailed = useMemo(() => {
     const items = Array.isArray(data) ? data : [];
     const q = search.trim().toLowerCase();
-    return items.filter((r) => {
+    const fromMs = fromDate ? new Date(`${fromDate}T00:00:00`).getTime() : null;
+    const toMs = toDate ? new Date(`${toDate}T23:59:59.999`).getTime() : null;
+
+    const filtered = items.filter((r) => {
       if (hostelId && r.hostelId !== hostelId) return false;
+      if (leaveTypeId && r.leaveTypeId !== leaveTypeId) return false;
+      if (fromMs !== null && r.leaveEndAt) {
+        if (new Date(r.leaveEndAt).getTime() < fromMs) return false;
+      }
+      if (toMs !== null && r.leaveStartAt) {
+        if (new Date(r.leaveStartAt).getTime() > toMs) return false;
+      }
       if (!q) return true;
       return (
         (r.studentName ?? "").toLowerCase().includes(q) ||
         (r.studentRollNumber ?? "").toLowerCase().includes(q) ||
-        (r.requestNumber ?? "").toLowerCase().includes(q)
+        (r.requestNumber ?? "").toLowerCase().includes(q) ||
+        (r.roomNumber ?? "").toLowerCase().includes(q)
       );
     });
-  }, [data, search, hostelId]);
 
-  const hasActiveFilters = search !== "" || hostelId !== "";
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "name_asc") {
+        return (a.studentName ?? "").localeCompare(b.studentName ?? "");
+      }
+      const aTime = a.leaveStartAt ? new Date(a.leaveStartAt).getTime() : 0;
+      const bTime = b.leaveStartAt ? new Date(b.leaveStartAt).getTime() : 0;
+      return sortBy === "start_desc" ? bTime - aTime : aTime - bTime;
+    });
+  }, [data, search, hostelId, leaveTypeId, fromDate, toDate, sortBy]);
+
+  const hasActiveFilters =
+    search !== "" ||
+    hostelId !== "" ||
+    leaveTypeId !== "" ||
+    fromDate !== "" ||
+    toDate !== "" ||
+    sortBy !== "start_asc";
 
   if (error) {
     return (
@@ -86,10 +128,10 @@ export function NotAvailedLeavesPage({ detailBasePath }: NotAvailedLeavesPagePro
 
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:flex-wrap">
-        <div className="relative flex-1 sm:max-w-sm">
+        <div className="relative flex-1 sm:min-w-[220px] sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <Input
-            placeholder="Search by name, roll, or request ID..."
+            placeholder="Search by name, roll, room, or request ID..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-9 pl-9"
@@ -107,6 +149,54 @@ export function NotAvailedLeavesPage({ detailBasePath }: NotAvailedLeavesPagePro
 
         <HostelFilter value={hostelId} hostels={hostels} onChange={setHostelId} />
 
+        <Select
+          value={leaveTypeId || ALL_LEAVE_TYPES_VALUE}
+          onValueChange={(v) => setLeaveTypeId(v === ALL_LEAVE_TYPES_VALUE ? "" : v)}
+        >
+          <SelectTrigger className="h-9 w-[190px]">
+            <SelectValue placeholder="All leave types" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_LEAVE_TYPES_VALUE}>All leave types</SelectItem>
+            {leaveTypes.map((lt) => (
+              <SelectItem key={lt.id} value={lt.id}>
+                {lt.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <div className="flex items-center gap-2">
+          <Input
+            type="date"
+            aria-label="From date"
+            title="Leave window from date"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            className="h-9 w-[150px]"
+          />
+          <span className="text-caption text-muted">to</span>
+          <Input
+            type="date"
+            aria-label="To date"
+            title="Leave window to date"
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            className="h-9 w-[150px]"
+          />
+        </div>
+
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
+          <SelectTrigger className="h-9 w-[170px]">
+            <SelectValue placeholder="Sort by" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="start_asc">Start: Earliest first</SelectItem>
+            <SelectItem value="start_desc">Start: Latest first</SelectItem>
+            <SelectItem value="name_asc">Name: A to Z</SelectItem>
+          </SelectContent>
+        </Select>
+
         {hasActiveFilters && (
           <Button
             variant="ghost"
@@ -115,6 +205,10 @@ export function NotAvailedLeavesPage({ detailBasePath }: NotAvailedLeavesPagePro
             onClick={() => {
               setSearch("");
               setHostelId("");
+              setLeaveTypeId("");
+              setFromDate("");
+              setToDate("");
+              setSortBy("start_asc");
             }}
           >
             Reset

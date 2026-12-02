@@ -8,6 +8,7 @@ export type NavBadges = {
   approvals: number;
   extensionApprovals: number;
   overdue: number;
+  notAvailed: number;
 };
 
 export const NAV_BADGES_SWR_KEY = "/api/v1/badges";
@@ -35,6 +36,7 @@ export function useNavBadges(
   approvalsCount: number;
   extensionApprovalsCount: number;
   overdueCount: number;
+  notAvailedCount: number;
   isLoading: boolean;
   isError: boolean;
   error: Error | undefined;
@@ -60,6 +62,7 @@ export function useNavBadges(
     approvalsCount: data?.approvals ?? 0,
     extensionApprovalsCount: data?.extensionApprovals ?? 0,
     overdueCount: data?.overdue ?? 0,
+    notAvailedCount: data?.notAvailed ?? 0,
     isLoading,
     isError: Boolean(error),
     error: error as Error | undefined,

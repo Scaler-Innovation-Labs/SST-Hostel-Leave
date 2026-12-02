@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ROUTES } from "@/constants/routes";
 import { ApprovalCountBadge } from "@/features/approvals/components/ApprovalCountBadge";
 import { ExtensionApprovalCountBadge } from "@/features/extensions/components/ExtensionApprovalCountBadge";
+import { NotAvailedCountBadge } from "@/features/students/components/NotAvailedCountBadge";
 import { OverdueCountBadge } from "@/features/students/components/OverdueCountBadge";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { ROLES } from "@/lib/auth/roles";
@@ -28,6 +29,7 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
     [ROUTES.ADMIN_APPROVALS]: <ApprovalCountBadge />,
     [ROUTES.ADMIN_EXTENSION_APPROVALS]: <ExtensionApprovalCountBadge />,
     [ROUTES.ADMIN_OVERDUE]: <OverdueCountBadge />,
+    [ROUTES.ADMIN_NOT_AVAILED]: <NotAvailedCountBadge />,
   };
 
   return (

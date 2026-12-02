@@ -14,6 +14,7 @@ export type NotAvailedLeave = {
   roomNumber: string | null;
   hostelId: string | null;
   hostelName: string | null;
+  leaveTypeId: string;
   leaveTypeName: string | null;
   requestNumber: string | null;
   leaveStartAt: string | null;

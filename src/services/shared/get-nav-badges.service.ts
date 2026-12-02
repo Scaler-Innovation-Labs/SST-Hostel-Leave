@@ -1,3 +1,4 @@
+import { leaveRepository } from "@/db/repositories/leave/leave.repository";
 import { leaveApprovalRepository } from "@/db/repositories/leave/leave-approval.repository";
 import { ROLES } from "@/lib/auth/roles";
 import type { CurrentUser } from "@/lib/auth/types";
@@ -11,6 +12,7 @@ export type NavBadges = {
   approvals: number;
   extensionApprovals: number;
   overdue: number;
+  notAvailed: number;
 };
 
 /**
@@ -34,7 +36,7 @@ export async function getNavBadges(
 
   const assignedApproverUserId = isPocOnly ? currentUser.id : undefined;
 
-  const [approvals, extensionApprovals, overdue] = await Promise.all([
+  const [approvals, extensionApprovals, overdue, notAvailed] = await Promise.all([
     leaveApprovalRepository.countPendingApprovals({
       hostelIds,
       assignedApproverUserId,
@@ -43,7 +45,10 @@ export async function getNavBadges(
       hostelIds,
     }),
     countOverdueReturns(currentUser),
+    leaveRepository.countNotAvailedLeaves({
+      hostelIds,
+    }),
   ]);
 
-  return { approvals, extensionApprovals, overdue };
+  return { approvals, extensionApprovals, overdue, notAvailed };
 }
