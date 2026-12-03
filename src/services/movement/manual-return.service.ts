@@ -1,10 +1,10 @@
 import { AUDIT_ACTION } from "@/constants/audit/audit-action";
 import { AUDIT_ENTITY_TYPE } from "@/constants/audit/audit-entity-type";
 import { LEAVE_REQUEST_STATUS } from "@/constants/leave/leave-status";
+import { QR_MODE } from "@/constants/leave/qr-mode";
 import { MOVEMENT_EVENT } from "@/constants/movement/movement-event";
 import { MOVEMENT_METHOD } from "@/constants/movement/movement-method";
 import { MOVEMENT_STATE } from "@/constants/movement/movement-state";
-import { QR_STATUS } from "@/constants/movement/qr-status";
 import { AGGREGATE_TYPE } from "@/constants/outbox/aggregate-types";
 import { OUTBOX_EVENT_TYPE } from "@/constants/outbox/event-types";
 import { leaveRepository } from "@/db/repositories/leave/leave.repository";
@@ -71,16 +71,42 @@ export async function manualReturn(
   const completedAt = new Date();
 
   return await transaction(async (tx) => {
-    const targetLeaveRequestId = openSession?.leaveRequestId ?? input.leaveRequestId;
+    let targetLeaveRequestId = openSession?.leaveRequestId ?? input.leaveRequestId;
     let targetQrPassId = openSession?.id;
 
-    if (!targetQrPassId && targetLeaveRequestId) {
-      const activePass = await qrPassRepository.findByLeaveRequestId(
+    // For RETURN_ONLY / LATE_ENTRY leaves, firstScanAt is null so
+    // findOpenSessionPassForStudent returns null. Fall back to the student's
+    // OVERDUE leave or active RETURN_ONLY/LATE_ENTRY APPROVED leave.
+    if (!targetLeaveRequestId && typeof leaveRepository.findByFilters === "function") {
+      const candidateResult = await leaveRepository.findByFilters(
+        {
+          studentId: input.studentId,
+          statuses: [LEAVE_REQUEST_STATUS.OVERDUE, LEAVE_REQUEST_STATUS.APPROVED],
+          page: 1,
+          limit: 10,
+        },
+        tx
+      );
+      const overdueCandidate = candidateResult.items.find(
+        (item) => item.leave.status === LEAVE_REQUEST_STATUS.OVERDUE
+      );
+      const returnOnlyApprovedCandidate = candidateResult.items.find(
+        (item) =>
+          item.leave.status === LEAVE_REQUEST_STATUS.APPROVED &&
+          (item.leaveType?.qrMode === QR_MODE.RETURN_ONLY ||
+            item.leaveType?.code === "LATE_ENTRY" ||
+            item.leaveType?.code === "LATE_STAY_COLLEGE")
+      );
+      targetLeaveRequestId = (overdueCandidate ?? returnOnlyApprovedCandidate)?.leave.id;
+    }
+
+    if (!targetQrPassId && targetLeaveRequestId && typeof qrPassRepository.findByLeaveRequestId === "function") {
+      const pass = await qrPassRepository.findByLeaveRequestId(
         targetLeaveRequestId,
         tx
       );
-      if (activePass && activePass.status === QR_STATUS.ACTIVE) {
-        targetQrPassId = activePass.id;
+      if (pass && !pass.closedAt) {
+        targetQrPassId = pass.id;
       }
     }
 
@@ -101,7 +127,11 @@ export async function manualReturn(
     let leaveId: string | null = null;
 
     if (targetQrPassId) {
-      await qrPassRepository.markAsClosed(targetQrPassId, tx);
+      if (typeof qrPassRepository.forceMarkAsClosed === "function") {
+        await qrPassRepository.forceMarkAsClosed(targetQrPassId, tx);
+      } else {
+        await qrPassRepository.markAsClosed(targetQrPassId, tx);
+      }
     }
 
     if (targetLeaveRequestId) {

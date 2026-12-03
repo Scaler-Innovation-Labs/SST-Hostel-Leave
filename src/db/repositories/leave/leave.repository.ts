@@ -349,12 +349,14 @@ async findAutoCompleteDueNonQrLeaves(
 			.select()
 			.from(leaveRequests)
 			.innerJoin(leaveTypes, eq(leaveRequests.leaveTypeId, leaveTypes.id))
+			.innerJoin(students, eq(leaveRequests.studentId, students.id))
 			.innerJoin(qrPasses, eq(qrPasses.leaveRequestId, leaveRequests.id))
 			.where(
 				and(
 					eq(leaveRequests.status, LEAVE_REQUEST_STATUS.APPROVED),
 					isOverdueInIstCondition(leaveRequests.endAt, before),
 					isNull(leaveRequests.actualReturnAt),
+					ne(students.currentLocationState, "IN_HOSTEL"),
 					// OVERDUE = checked out for this leave (QR first-scanned) OR
 					// RETURN_ONLY / LATE_ENTRY (already outside hostel on approval),
 					// and not returned (pass not closed) after endAt passed in IST.

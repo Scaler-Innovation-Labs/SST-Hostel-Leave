@@ -225,6 +225,26 @@ export const qrPassRepository = {
   },
 
   /**
+   * Closes an unclosed QR pass regardless of whether its status is ACTIVE or
+   * EXPIRED (used by manual return when an overdue pass has expired).
+   */
+  async forceMarkAsClosed(
+    id: string,
+    dbClient: Pick<typeof db, "update"> = db
+  ): Promise<QrPass | null> {
+    const rows = await dbClient
+      .update(qrPasses)
+      .set({
+        closedAt: new Date(),
+        status: QR_STATUS.USED,
+      })
+      .where(and(eq(qrPasses.id, id), isNull(qrPasses.closedAt)))
+      .returning();
+
+    return rows[0] ?? null;
+  },
+
+  /**
    * Reset firstScanAt for recurring passes after an intermediate daily return,
    * so the next day can initiate a new exit scan while the pass remains ACTIVE.
    */
